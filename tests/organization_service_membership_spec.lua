@@ -39,16 +39,55 @@ local function truthy(v, msg)
     if not v then error(msg or 'expected a truthy value', 2) end
 end
 
+local transactionCommits = true
+local transactionCalls = 0
+local function fakeMembershipTransaction(callback)
+    transactionCalls = transactionCalls + 1
+    local statements = {}
+    local tx = {}
+    function tx:add(query, params)
+        statements[#statements + 1] = { query = query, params = params }
+        return self
+    end
+
+    callback(tx)
+    if not transactionCommits then return false, 'rolled_back' end
+
+    for _, statement in ipairs(statements) do
+        local params = statement.params
+        if statement.query == 'DELETE FROM organization_department_members WHERE membership_id = ?' then
+            QueryBuilder.new('organization_department_members')
+                :where('membership_id', params[1]):delete()
+        elseif statement.query == 'DELETE FROM organization_memberships WHERE id = ?' then
+            OrganizationMembership:where('id', params[1]):delete()
+        elseif statement.query:find('INSERT INTO organization_memberships', 1, true) then
+            local rankId = params[3]
+            if statement.query:find('VALUES (?, ?, NULL, ?, ?)', 1, true) then rankId = nil end
+            OrganizationMembership:create({
+                character_id = params[1], organization_id = params[2], rank_id = rankId,
+            })
+        else
+            error('unsupported fake membership transaction statement: ' .. statement.query)
+        end
+    end
+    return true, 'committed'
+end
+
 local function withFakeDb(fn)
     local tables = {}
     local original = QueryBuilder
+    local originalTransaction = Database.transaction
     QueryBuilder = makeFakeQueryBuilderModule(tables)
+    Database.transaction = fakeMembershipTransaction
+    transactionCommits = true
+    transactionCalls = 0
 
     OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS = false
 
     local ok, err = pcall(fn, tables)
 
     QueryBuilder = original
+    Database.transaction = originalTransaction
     if not ok then error(err, 2) end
 end
 
@@ -72,12 +111,99 @@ test('join: with ALLOW_MULTIPLE_MEMBERSHIPS false, joining a new org removes the
         local orgB = OrganizationService.create('Ballas')
         local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
         local rankB = OrganizationService.addRank(orgB, 'Member', 1)
+        local deptA = OrganizationService.addDepartment(orgA, 'Patrol')
 
         OrganizationService.join(1, orgA, rankA)
+        OrganizationService.joinDepartment(1, orgA, deptA)
         OrganizationService.join(1, orgB, rankB)
 
         eq(#tables.organization_memberships, 1)
         eq(tables.organization_memberships[1].organization_id, orgB)
+        eq(#tables.organization_department_members, 0)
+        eq(transactionCalls, 1)
+    end)
+end)
+
+test('join: a same-org rank change uses setRank and keeps department membership', function()
+    withFakeDb(function(tables)
+        local orgId = OrganizationService.create('LSPD')
+        local rankA = OrganizationService.addRank(orgId, 'Officer', 1)
+        local rankB = OrganizationService.addRank(orgId, 'Sergeant', 3)
+        local deptId = OrganizationService.addDepartment(orgId, 'Patrol')
+
+        OrganizationService.join(1, orgId, rankA)
+        OrganizationService.joinDepartment(1, orgId, deptId)
+        local result = OrganizationService.join(1, orgId, rankB)
+
+        eq(result, true)
+        eq(#tables.organization_memberships, 1)
+        eq(tables.organization_memberships[1].rank_id, rankB)
+        eq(#tables.organization_department_members, 1)
+        eq(transactionCalls, 0)
+    end)
+end)
+
+test('join: rejects a missing org even when no rank was supplied', function()
+    withFakeDb(function(tables)
+        eq(OrganizationService.join(1, 999, nil), false)
+        eq(#(tables.organization_memberships or {}), 0)
+    end)
+end)
+
+test('join: replaces an old membership with a nil rank without a sparse transaction parameter list', function()
+    withFakeDb(function(tables)
+        local orgA = OrganizationService.create('LSPD')
+        local orgB = OrganizationService.create('Ballas')
+        local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
+
+        OrganizationService.join(1, orgA, rankA)
+        local result = OrganizationService.join(1, orgB, nil)
+
+        eq(result, true)
+        eq(#tables.organization_memberships, 1)
+        eq(tables.organization_memberships[1].organization_id, orgB)
+        eq(tables.organization_memberships[1].rank_id, nil)
+    end)
+end)
+
+test('join: rejects a rank from another org without changing the existing membership or departments', function()
+    withFakeDb(function(tables)
+        local orgA = OrganizationService.create('LSPD')
+        local orgB = OrganizationService.create('Ballas')
+        local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
+        local deptA = OrganizationService.addDepartment(orgA, 'Patrol')
+
+        OrganizationService.join(1, orgA, rankA)
+        OrganizationService.joinDepartment(1, orgA, deptA)
+        local result = OrganizationService.join(1, orgB, rankA)
+
+        eq(result, false)
+        eq(#tables.organization_memberships, 1)
+        eq(tables.organization_memberships[1].organization_id, orgA)
+        eq(tables.organization_memberships[1].rank_id, rankA)
+        eq(#tables.organization_department_members, 1)
+        eq(transactionCalls, 0)
+    end)
+end)
+
+test('join: a failed atomic replacement leaves the old membership and departments intact', function()
+    withFakeDb(function(tables)
+        local orgA = OrganizationService.create('LSPD')
+        local orgB = OrganizationService.create('Ballas')
+        local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
+        local rankB = OrganizationService.addRank(orgB, 'Member', 1)
+        local deptA = OrganizationService.addDepartment(orgA, 'Patrol')
+
+        OrganizationService.join(1, orgA, rankA)
+        OrganizationService.joinDepartment(1, orgA, deptA)
+        transactionCommits = false
+        local result = OrganizationService.join(1, orgB, rankB)
+
+        eq(result, false)
+        eq(#tables.organization_memberships, 1)
+        eq(tables.organization_memberships[1].organization_id, orgA)
+        eq(#tables.organization_department_members, 1)
+        eq(transactionCalls, 1)
     end)
 end)
 

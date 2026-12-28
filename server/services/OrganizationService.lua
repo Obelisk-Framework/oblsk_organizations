@@ -96,22 +96,69 @@ function OrganizationService.removeRank(rankId)
     Rank:where('id', rankId):delete()
 end
 
+local function rankBelongsToOrganization(orgId, rankId)
+    return rankId == nil or Rank:where('id', rankId):where('organization_id', orgId):first() ~= nil
+end
+
 --- @param characterId number
 --- @param orgId number
---- @param rankId number
+--- @param rankId number|nil
+--- @return boolean true on success, false if the org or rank is invalid or replacement fails
 function OrganizationService.join(characterId, orgId, rankId)
-    if not OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS then
-        local existing = OrganizationMembership:where('character_id', characterId):get()
-        for _, membership in ipairs(existing) do
-            OrganizationService.leave(characterId, membership.organization_id)
+    if not Organization:find(orgId) then
+        return false
+    end
+    if not rankBelongsToOrganization(orgId, rankId) then
+        return false
+    end
+
+    local existing = OrganizationMembership:where('character_id', characterId):get()
+    local currentMembership
+    for _, membership in ipairs(existing) do
+        if membership.organization_id == orgId then
+            currentMembership = membership
+            break
         end
     end
 
-    OrganizationMembership:create({
-        character_id = characterId,
-        organization_id = orgId,
-        rank_id = rankId,
-    })
+    if currentMembership and (OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS or #existing == 1) then
+        if rankId ~= nil then
+            return OrganizationService.setRank(characterId, orgId, rankId)
+        end
+        OrganizationMembership:where('id', currentMembership.id):update({
+            rank_id = Database.NULL,
+            updated_at = Database.now(),
+        })
+        return true
+    end
+
+    if OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS or #existing == 0 then
+        OrganizationMembership:create({
+            character_id = characterId,
+            organization_id = orgId,
+            rank_id = rankId,
+        })
+        return true
+    end
+
+    local now = Database.now()
+    local committed = Database.transaction(function(tx)
+        for _, membership in ipairs(existing) do
+            tx:add('DELETE FROM organization_department_members WHERE membership_id = ?', { membership.id })
+            tx:add('DELETE FROM organization_memberships WHERE id = ?', { membership.id })
+        end
+        local rankSql = rankId == nil and 'NULL' or '?'
+        local params = { characterId, orgId }
+        if rankId ~= nil then table.insert(params, rankId) end
+        table.insert(params, now)
+        table.insert(params, now)
+        tx:add(
+            ('INSERT INTO organization_memberships (character_id, organization_id, rank_id, created_at, updated_at) VALUES (?, ?, %s, ?, ?)')
+                :format(rankSql),
+            params
+        )
+    end)
+    return committed
 end
 
 --- Cascades: removes this membership's department-member rows.
@@ -137,8 +184,7 @@ end
 --- @param rankId number
 --- @return boolean true on success, false if it was a no-op
 function OrganizationService.setRank(characterId, orgId, rankId)
-    local rank = Rank:where('id', rankId):where('organization_id', orgId):first()
-    if not rank then
+    if not rankBelongsToOrganization(orgId, rankId) or rankId == nil then
         return false
     end
 

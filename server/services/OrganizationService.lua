@@ -15,6 +15,30 @@ OrganizationService = {}
 --- Global Constraints), so this is a plain constant, edit directly.
 OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS = false
 
+local joiningCharacters = {}
+local NATIVE_TRANSACTION_CONNECTORS = {
+    oblsk_connector = true,
+    oxmysql = true,
+    ghmattimysql = true,
+}
+
+local function commitMembershipTransaction(statements)
+    local connectorName = Database.connector
+    if not NATIVE_TRANSACTION_CONNECTORS[connectorName] then
+        return false
+    end
+
+    -- Database.transaction may fall back to separate pooled calls, so replacement needs the native batch API.
+    local ok, committed = pcall(function()
+        local connector = exports[connectorName]
+        if not connector or type(connector.transactionSync) ~= 'function' then
+            return false
+        end
+        return connector:transactionSync(statements)
+    end)
+    return ok and committed == true
+end
+
 --- @param name string
 --- @return number orgId
 function OrganizationService.create(name)
@@ -97,14 +121,10 @@ function OrganizationService.removeRank(rankId)
 end
 
 local function rankBelongsToOrganization(orgId, rankId)
-    return rankId == nil or Rank:where('id', rankId):where('organization_id', orgId):first() ~= nil
+    return rankId ~= nil and Rank:where('id', rankId):where('organization_id', orgId):first() ~= nil
 end
 
---- @param characterId number
---- @param orgId number
---- @param rankId number|nil
---- @return boolean true on success, false if the org or rank is invalid or replacement fails
-function OrganizationService.join(characterId, orgId, rankId)
+local function joinCharacter(characterId, orgId, rankId)
     if not Organization:find(orgId) then
         return false
     end
@@ -122,57 +142,84 @@ function OrganizationService.join(characterId, orgId, rankId)
         if rankId ~= nil then
             return OrganizationService.setRank(characterId, orgId, rankId)
         end
-        OrganizationMembership:where('id', currentMembership.id):update({
+        if currentMembership.rank_id == nil then
+            return true
+        end
+        local affectedRows = OrganizationMembership:where('id', currentMembership.id):update({
             rank_id = Database.NULL,
             updated_at = Database.now(),
         })
-        return true
+        return (tonumber(affectedRows) or 0) > 0
     end
 
-    if not rankBelongsToOrganization(orgId, rankId) then
+    if rankId ~= nil and not rankBelongsToOrganization(orgId, rankId) then
         return false
     end
 
     if OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS or #existing == 0 then
-        OrganizationMembership:create({
+        local created = OrganizationMembership:create({
             character_id = characterId,
             organization_id = orgId,
             rank_id = rankId,
         })
-        return true
+        return created ~= nil and (tonumber(created.id) or 0) > 0
     end
 
     local now = Database.now()
-    local committed = Database.transaction(function(tx)
-        for _, membership in ipairs(existing) do
-            if not currentMembership or membership.id ~= currentMembership.id then
-                tx:add('DELETE FROM organization_department_members WHERE membership_id = ?', { membership.id })
-                tx:add('DELETE FROM organization_memberships WHERE id = ?', { membership.id })
-            end
+    local statements = {}
+    for _, membership in ipairs(existing) do
+        if not currentMembership or membership.id ~= currentMembership.id then
+            table.insert(statements, {
+                query = 'DELETE FROM organization_department_members WHERE membership_id = ?',
+                values = { membership.id },
+            })
+            table.insert(statements, {
+                query = 'DELETE FROM organization_memberships WHERE id = ?',
+                values = { membership.id },
+            })
         end
-        local rankSql = rankId == nil and 'NULL' or '?'
-        if currentMembership then
-            local params = {}
-            if rankId ~= nil then table.insert(params, rankId) end
-            table.insert(params, now)
-            table.insert(params, currentMembership.id)
-            tx:add(
-                ('UPDATE organization_memberships SET rank_id = %s, updated_at = ? WHERE id = ?'):format(rankSql),
-                params
-            )
-        else
-            local params = { characterId, orgId }
-            if rankId ~= nil then table.insert(params, rankId) end
-            table.insert(params, now)
-            table.insert(params, now)
-            tx:add(
-                ('INSERT INTO organization_memberships (character_id, organization_id, rank_id, created_at, updated_at) VALUES (?, ?, %s, ?, ?)')
-                    :format(rankSql),
-                params
-            )
-        end
-    end)
-    return committed
+    end
+
+    local rankSql = rankId == nil and 'NULL' or '?'
+    if currentMembership then
+        local values = {}
+        if rankId ~= nil then table.insert(values, rankId) end
+        table.insert(values, now)
+        table.insert(values, currentMembership.id)
+        table.insert(statements, {
+            query = ('UPDATE organization_memberships SET rank_id = %s, updated_at = ? WHERE id = ?'):format(rankSql),
+            values = values,
+        })
+    else
+        local values = { characterId, orgId }
+        if rankId ~= nil then table.insert(values, rankId) end
+        table.insert(values, now)
+        table.insert(values, now)
+        table.insert(statements, {
+            query = ('INSERT INTO organization_memberships (character_id, organization_id, rank_id, created_at, updated_at) VALUES (?, ?, %s, ?, ?)')
+                :format(rankSql),
+            values = values,
+        })
+    end
+    return commitMembershipTransaction(statements)
+end
+
+--- @param characterId number
+--- @param orgId number
+--- @param rankId number|nil
+--- @return boolean true on success, false if busy, invalid, or the write failed
+function OrganizationService.join(characterId, orgId, rankId)
+    if joiningCharacters[characterId] then
+        return false
+    end
+
+    joiningCharacters[characterId] = true
+    local ok, result = pcall(joinCharacter, characterId, orgId, rankId)
+    joiningCharacters[characterId] = nil
+    if not ok then
+        error(result, 0)
+    end
+    return result
 end
 
 --- Cascades: removes this membership's department-member rows.
@@ -198,7 +245,7 @@ end
 --- @param rankId number
 --- @return boolean true on success, false if it was a no-op
 function OrganizationService.setRank(characterId, orgId, rankId)
-    if not rankBelongsToOrganization(orgId, rankId) or rankId == nil then
+    if not rankBelongsToOrganization(orgId, rankId) then
         return false
     end
 
@@ -207,11 +254,14 @@ function OrganizationService.setRank(characterId, orgId, rankId)
     if not membership then
         return false
     end
+    if membership.rank_id == rankId then
+        return true
+    end
 
-    OrganizationMembership
+    local affectedRows = OrganizationMembership
         :where('character_id', characterId):where('organization_id', orgId)
         :update({ rank_id = rankId, updated_at = Database.now() })
-    return true
+    return (tonumber(affectedRows) or 0) > 0
 end
 
 --- No-op if the character has no membership in this org (joining a

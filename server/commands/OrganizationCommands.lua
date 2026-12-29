@@ -105,8 +105,11 @@ RegisterCommand('org-join', function(source, args)
         return
     end
 
-    OrganizationService.join(characterId, orgId, rankId)
-    print('[oblsk_organizations] character ' .. characterId .. ' joined org #' .. orgId)
+    if OrganizationService.join(characterId, orgId, rankId) then
+        print('[oblsk_organizations] character ' .. characterId .. ' joined org #' .. orgId)
+    else
+        print('[oblsk_organizations] could not join character ' .. characterId .. ' to org #' .. orgId .. ': invalid org/rank or transaction failed')
+    end
 end, false)
 
 RegisterCommand('org-leave', function(source, args)

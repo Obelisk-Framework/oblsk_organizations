@@ -108,9 +108,6 @@ function OrganizationService.join(characterId, orgId, rankId)
     if not Organization:find(orgId) then
         return false
     end
-    if not rankBelongsToOrganization(orgId, rankId) then
-        return false
-    end
 
     local existing = OrganizationMembership:where('character_id', characterId):get()
     local currentMembership
@@ -132,6 +129,10 @@ function OrganizationService.join(characterId, orgId, rankId)
         return true
     end
 
+    if not rankBelongsToOrganization(orgId, rankId) then
+        return false
+    end
+
     if OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS or #existing == 0 then
         OrganizationMembership:create({
             character_id = characterId,
@@ -144,19 +145,32 @@ function OrganizationService.join(characterId, orgId, rankId)
     local now = Database.now()
     local committed = Database.transaction(function(tx)
         for _, membership in ipairs(existing) do
-            tx:add('DELETE FROM organization_department_members WHERE membership_id = ?', { membership.id })
-            tx:add('DELETE FROM organization_memberships WHERE id = ?', { membership.id })
+            if not currentMembership or membership.id ~= currentMembership.id then
+                tx:add('DELETE FROM organization_department_members WHERE membership_id = ?', { membership.id })
+                tx:add('DELETE FROM organization_memberships WHERE id = ?', { membership.id })
+            end
         end
         local rankSql = rankId == nil and 'NULL' or '?'
-        local params = { characterId, orgId }
-        if rankId ~= nil then table.insert(params, rankId) end
-        table.insert(params, now)
-        table.insert(params, now)
-        tx:add(
-            ('INSERT INTO organization_memberships (character_id, organization_id, rank_id, created_at, updated_at) VALUES (?, ?, %s, ?, ?)')
-                :format(rankSql),
-            params
-        )
+        if currentMembership then
+            local params = {}
+            if rankId ~= nil then table.insert(params, rankId) end
+            table.insert(params, now)
+            table.insert(params, currentMembership.id)
+            tx:add(
+                ('UPDATE organization_memberships SET rank_id = %s, updated_at = ? WHERE id = ?'):format(rankSql),
+                params
+            )
+        else
+            local params = { characterId, orgId }
+            if rankId ~= nil then table.insert(params, rankId) end
+            table.insert(params, now)
+            table.insert(params, now)
+            tx:add(
+                ('INSERT INTO organization_memberships (character_id, organization_id, rank_id, created_at, updated_at) VALUES (?, ?, %s, ?, ?)')
+                    :format(rankSql),
+                params
+            )
+        end
     end)
     return committed
 end

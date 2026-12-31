@@ -7,9 +7,9 @@ return {
     up = function()
         Schema.create('organization_memberships', function(table)
             table:id()
-            table:integer('character_id')
-            table:integer('organization_id')
-            table:integer('rank_id'):nullable()
+            table:foreignId('character_id'):constrained('characters'):onDelete('CASCADE')
+            table:foreignId('organization_id'):constrained('organizations'):onDelete('CASCADE')
+            table:foreignId('rank_id'):nullable():constrained('ranks'):onDelete('SET NULL')
             table:timestamps()
 
             table:index({'character_id'})

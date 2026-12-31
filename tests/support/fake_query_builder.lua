@@ -78,7 +78,8 @@ end
 
 function FakeQueryBuilder:insert(data)
     self.nextIds[self.tableName] = (self.nextIds[self.tableName] or 0) + 1
-    local id = self.nextIds[self.tableName]
+    local id = ('018f0000-0000-7000-8000-%012x'):format(
+        self.tableCodes[self.tableName] * 100000 + self.nextIds[self.tableName])
     local row = { id = id }
     for k, v in pairs(data) do row[k] = v end
     table.insert(self.rows, row)
@@ -120,13 +121,20 @@ end
 --- @return table a QueryBuilder-shaped module (has .new(tableName))
 local function makeFakeQueryBuilderModule(tables)
     local nextIds = {}
+    local tableCodes = {}
+    local nextTableCode = 0
     local Module = {}
     function Module.new(tableName)
         tables[tableName] = tables[tableName] or {}
+        if not tableCodes[tableName] then
+            nextTableCode = nextTableCode + 1
+            tableCodes[tableName] = nextTableCode
+        end
         return setmetatable({
             tableName = tableName,
             rows = tables[tableName],
             nextIds = nextIds,
+            tableCodes = tableCodes,
             wheres = {},
             whereNulls = {},
         }, FakeQueryBuilder)

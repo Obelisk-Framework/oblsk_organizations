@@ -42,12 +42,12 @@ test('Rank.permissionType is "rank"', function()
 end)
 
 test('a Department instance can grant and check its own permission', function()
-    local tables = { departments = { { id = 1, organization_id = 1, name = 'SWAT' } } }
+    local tables = { departments = { { id = '018f0000-0000-7000-8000-000000000201', organization_id = '018f0000-0000-7000-8000-000000000202', name = 'SWAT' } } }
     local original = QueryBuilder
     QueryBuilder = makeFakeQueryBuilderModule(tables)
 
     local ok, err = pcall(function()
-        local instance = Department:find(1)
+        local instance = Department:find('018f0000-0000-7000-8000-000000000201')
         eq(instance:can('deploy_swat'), false)
         instance:grant('deploy_swat')
         truthy(instance:can('deploy_swat'))
@@ -58,12 +58,12 @@ test('a Department instance can grant and check its own permission', function()
 end)
 
 test('a Rank instance can grant and check its own permission', function()
-    local tables = { ranks = { { id = 1, organization_id = 1, name = 'Sergeant', grade = 3 } } }
+    local tables = { ranks = { { id = '018f0000-0000-7000-8000-000000000203', organization_id = '018f0000-0000-7000-8000-000000000202', name = 'Sergeant', grade = 3 } } }
     local original = QueryBuilder
     QueryBuilder = makeFakeQueryBuilderModule(tables)
 
     local ok, err = pcall(function()
-        local instance = Rank:find(1)
+        local instance = Rank:find('018f0000-0000-7000-8000-000000000203')
         eq(instance:can('manage_bank'), false)
         instance:grant('manage_bank')
         truthy(instance:can('manage_bank'))

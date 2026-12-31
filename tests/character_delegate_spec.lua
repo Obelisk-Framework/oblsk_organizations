@@ -60,11 +60,11 @@ test('a grant on a character\'s rank is visible via PermissionService.can("chara
     withFakeDb(function()
         local orgId = OrganizationService.create('LSPD')
         local rankId = OrganizationService.addRank(orgId, 'Sergeant', 3)
-        OrganizationService.join(1, orgId, rankId)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgId, rankId)
 
-        eq(PermissionService.can('character', 1, 'manage_bank'), false)
+        eq(PermissionService.can('character', '018f0000-0000-7000-8000-000000000101', 'manage_bank'), false)
         PermissionService.grant('rank', rankId, 'manage_bank')
-        truthy(PermissionService.can('character', 1, 'manage_bank'))
+        truthy(PermissionService.can('character', '018f0000-0000-7000-8000-000000000101', 'manage_bank'))
     end)
 end)
 
@@ -73,18 +73,18 @@ test('a grant on a character\'s department is visible via PermissionService.can(
         local orgId = OrganizationService.create('LSPD')
         local rankId = OrganizationService.addRank(orgId, 'Officer', 1)
         local deptId = OrganizationService.addDepartment(orgId, 'SWAT')
-        OrganizationService.join(1, orgId, rankId)
-        OrganizationService.joinDepartment(1, orgId, deptId)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgId, rankId)
+        OrganizationService.joinDepartment('018f0000-0000-7000-8000-000000000101', orgId, deptId)
 
-        eq(PermissionService.can('character', 1, 'deploy_swat'), false)
+        eq(PermissionService.can('character', '018f0000-0000-7000-8000-000000000101', 'deploy_swat'), false)
         PermissionService.grant('department', deptId, 'deploy_swat')
-        truthy(PermissionService.can('character', 1, 'deploy_swat'))
+        truthy(PermissionService.can('character', '018f0000-0000-7000-8000-000000000101', 'deploy_swat'))
     end)
 end)
 
 test('a character with no membership at all is simply never granted anything via the delegate', function()
     withFakeDb(function()
-        eq(PermissionService.can('character', 999, 'manage_bank'), false)
+        eq(PermissionService.can('character', '018f0000-0000-7000-8000-000000000999', 'manage_bank'), false)
     end)
 end)
 

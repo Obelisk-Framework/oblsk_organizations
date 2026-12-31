@@ -5,13 +5,13 @@ return {
     up = function()
         Schema.create('organization_department_members', function(table)
             table:id()
-            table:integer('membership_id')
-            table:integer('department_id')
+            table:foreignId('membership_id'):constrained('organization_memberships'):onDelete('CASCADE')
+            table:foreignId('department_id'):constrained('departments'):onDelete('CASCADE')
             table:timestamps()
 
+            table:unique({'membership_id', 'department_id'})
             table:index({'membership_id'})
             table:index({'department_id'})
-            table:unique({'membership_id', 'department_id'})
         end)
 
         print('[Migration] Created organization_department_members table')

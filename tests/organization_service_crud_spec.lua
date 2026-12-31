@@ -71,7 +71,7 @@ test('delete: removes the organization and its departments/ranks/memberships', f
         OrganizationService.addDepartment(orgId, 'SWAT')
         OrganizationService.addRank(orgId, 'Sergeant', 3)
         QueryBuilder.new('organization_memberships'):insert({
-            character_id = 1, organization_id = orgId, rank_id = nil,
+            character_id = '018f0000-0000-7000-8000-000000000101', organization_id = orgId, rank_id = nil,
             created_at = Database.now(), updated_at = Database.now(),
         })
 
@@ -122,7 +122,7 @@ test('removeDepartment: removes the department and its department-member rows', 
         local orgId = OrganizationService.create('LSPD')
         local deptId = OrganizationService.addDepartment(orgId, 'SWAT')
         QueryBuilder.new('organization_department_members'):insert({
-            membership_id = 1, department_id = deptId,
+            membership_id = '018f0000-0000-7000-8000-000000000102', department_id = deptId,
             created_at = Database.now(), updated_at = Database.now(),
         })
 
@@ -167,7 +167,7 @@ test('removeRank: removes the rank and nils out rank_id on any membership that h
         local orgId = OrganizationService.create('LSPD')
         local rankId = OrganizationService.addRank(orgId, 'Sergeant', 3)
         local membershipId = QueryBuilder.new('organization_memberships'):insert({
-            character_id = 1, organization_id = orgId, rank_id = rankId,
+            character_id = '018f0000-0000-7000-8000-000000000101', organization_id = orgId, rank_id = rankId,
             created_at = Database.now(), updated_at = Database.now(),
         })
 
@@ -184,7 +184,7 @@ test('removeRank: bumps updated_at on any membership that held it', function()
         local orgId = OrganizationService.create('LSPD')
         local rankId = OrganizationService.addRank(orgId, 'Sergeant', 3)
         local membershipId = QueryBuilder.new('organization_memberships'):insert({
-            character_id = 1, organization_id = orgId, rank_id = rankId,
+            character_id = '018f0000-0000-7000-8000-000000000101', organization_id = orgId, rank_id = rankId,
             created_at = Database.now(), updated_at = nil,
         })
 

@@ -11,14 +11,13 @@ return {
 
         Schema.create('organization_contact_numbers', function(table)
             table:id()
-            table:integer('organization_id')
+            table:foreignId('organization_id'):constrained('organizations'):onDelete('CASCADE')
             table:string('number', 20)
             table:string('label', 50)
             table:boolean('enabled'):default(1)
             table:timestamps()
 
             table:index({'organization_id'})
-            table:foreign('organization_id'):references('id'):on('organizations'):onDelete('CASCADE')
         end)
 
         print('[Migration] Added admin fields to organizations and created organization_contact_numbers table')

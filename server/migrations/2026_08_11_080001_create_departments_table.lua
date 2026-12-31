@@ -6,7 +6,7 @@ return {
     up = function()
         Schema.create('departments', function(table)
             table:id()
-            table:integer('organization_id')
+            table:foreignId('organization_id'):constrained('organizations'):onDelete('CASCADE')
             table:string('name')
             table:timestamps()
 

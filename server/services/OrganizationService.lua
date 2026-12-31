@@ -16,12 +16,12 @@ OrganizationService = {}
 OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS = false
 
 --- @param name string
---- @return number orgId
+--- @return string orgId UUID
 function OrganizationService.create(name)
     return Organization:create({ name = name }).id
 end
 
---- @param orgId number
+--- @param orgId string UUID
 --- @param name string
 function OrganizationService.rename(orgId, name)
     Organization:where('id', orgId):update({
@@ -34,7 +34,7 @@ end
 --- department-member rows, contact numbers, and every permission grant made to one of its
 --- departments/ranks, so nothing is left pointing at a deleted
 --- organization_id and no grant becomes an orphaned row.
---- @param orgId number
+--- @param orgId string UUID
 function OrganizationService.delete(orgId)
     local memberships = OrganizationMembership:where('organization_id', orgId):get()
     for _, membership in ipairs(memberships) do
@@ -58,26 +58,26 @@ function OrganizationService.delete(orgId)
     Organization:where('id', orgId):delete()
 end
 
---- @param orgId number
+--- @param orgId string UUID
 --- @param name string
---- @return number deptId
+--- @return string deptId UUID
 function OrganizationService.addDepartment(orgId, name)
     return Department:create({ organization_id = orgId, name = name }).id
 end
 
 --- Cascades: removes this department's department-member rows and every
 --- permission grant made to it.
---- @param deptId number
+--- @param deptId string UUID
 function OrganizationService.removeDepartment(deptId)
     QueryBuilder.new('organization_department_members'):where('department_id', deptId):delete()
     PermissionService.revokeAll('department', deptId)
     Department:where('id', deptId):delete()
 end
 
---- @param orgId number
+--- @param orgId string UUID
 --- @param name string
 --- @param grade number higher = more senior
---- @return number rankId
+--- @return string rankId UUID
 function OrganizationService.addRank(orgId, name, grade)
     return Rank:create({ organization_id = orgId, name = name, grade = grade }).id
 end
@@ -86,7 +86,7 @@ end
 --- this rank has its rank_id set to nil instead, they simply have no rank
 --- until OrganizationService.setRank gives them a new one. Also revokes
 --- every permission grant made to this rank.
---- @param rankId number
+--- @param rankId string UUID
 function OrganizationService.removeRank(rankId)
     OrganizationMembership:where('rank_id', rankId):update({
         rank_id = Database.NULL,
@@ -96,9 +96,9 @@ function OrganizationService.removeRank(rankId)
     Rank:where('id', rankId):delete()
 end
 
---- @param characterId number
---- @param orgId number
---- @param rankId number
+--- @param characterId string UUID
+--- @param orgId string UUID
+--- @param rankId string UUID
 function OrganizationService.join(characterId, orgId, rankId)
     if not OrganizationService.ALLOW_MULTIPLE_MEMBERSHIPS then
         local existing = OrganizationMembership:where('character_id', characterId):get()
@@ -115,8 +115,8 @@ function OrganizationService.join(characterId, orgId, rankId)
 end
 
 --- Cascades: removes this membership's department-member rows.
---- @param characterId number
---- @param orgId number
+--- @param characterId string UUID
+--- @param orgId string UUID
 --- @return boolean true if a membership existed and was removed, false if it was a no-op
 function OrganizationService.leave(characterId, orgId)
     local membership = OrganizationMembership
@@ -132,9 +132,9 @@ end
 
 --- No-op if the character has no membership in this org, or if rankId
 --- doesn't belong to orgId.
---- @param characterId number
---- @param orgId number
---- @param rankId number
+--- @param characterId string UUID
+--- @param orgId string UUID
+--- @param rankId string UUID
 --- @return boolean true on success, false if it was a no-op
 function OrganizationService.setRank(characterId, orgId, rankId)
     local rank = Rank:where('id', rankId):where('organization_id', orgId):first()
@@ -157,9 +157,9 @@ end
 --- No-op if the character has no membership in this org (joining a
 --- department without an existing membership is not an implicit join),
 --- or if deptId doesn't belong to orgId.
---- @param characterId number
---- @param orgId number
---- @param deptId number
+--- @param characterId string UUID
+--- @param orgId string UUID
+--- @param deptId string UUID
 --- @return boolean true on success, false if it was a no-op
 function OrganizationService.joinDepartment(characterId, orgId, deptId)
     local department = Department:where('id', deptId):where('organization_id', orgId):first()
@@ -188,9 +188,9 @@ function OrganizationService.joinDepartment(characterId, orgId, deptId)
     return true
 end
 
---- @param characterId number
---- @param orgId number
---- @param deptId number
+--- @param characterId string UUID
+--- @param orgId string UUID
+--- @param deptId string UUID
 --- @return boolean true if a department-member row existed and was removed, false if it was a no-op
 function OrganizationService.leaveDepartment(characterId, orgId, deptId)
     local membership = OrganizationMembership
@@ -204,8 +204,8 @@ function OrganizationService.leaveDepartment(characterId, orgId, deptId)
     return true
 end
 
---- @param characterId number
---- @param orgId number
+--- @param characterId string UUID
+--- @param orgId string UUID
 --- @return table|nil { organization_id, rank_id, department_ids } or nil if no membership
 function OrganizationService.getMembership(characterId, orgId)
     local membership = OrganizationMembership
@@ -232,7 +232,7 @@ end
 --- getMembership/getMemberships (per-character lookups), this is a
 --- per-org listing, added for consumers like oblsk_mdt's staff roster that
 --- need "who's in this org" rather than "what orgs is this character in".
---- @param orgId number
+--- @param orgId string UUID
 --- @return table[] one entry per member: { character_id, name, rank }
 function OrganizationService.listMembers(orgId)
     local memberships = OrganizationMembership:where('organization_id', orgId):get()
@@ -251,7 +251,7 @@ function OrganizationService.listMembers(orgId)
     return members
 end
 
---- @param characterId number
+--- @param characterId string UUID
 --- @return table[] one entry per org the character belongs to, same shape as getMembership's non-nil return
 function OrganizationService.getMemberships(characterId)
     local rows = OrganizationMembership:where('character_id', characterId):get()
@@ -263,7 +263,7 @@ function OrganizationService.getMemberships(characterId)
     return memberships
 end
 
---- @param orgId number
+--- @param orgId string UUID
 --- @param details table { shortCode, colour, type }
 --- @return boolean ok
 --- @return string|nil reason present only when ok is false
@@ -288,10 +288,10 @@ function OrganizationService.setDetails(orgId, details)
     return true
 end
 
---- @param orgId number
+--- @param orgId string UUID
 --- @param number string
 --- @param label string
---- @return number contactId
+--- @return string contactId UUID
 function OrganizationService.addContactNumber(orgId, number, label)
     return QueryBuilder.new('organization_contact_numbers'):insert({
         organization_id = orgId,
@@ -303,12 +303,12 @@ function OrganizationService.addContactNumber(orgId, number, label)
     })
 end
 
---- @param contactId number
+--- @param contactId string UUID
 function OrganizationService.removeContactNumber(contactId)
     QueryBuilder.new('organization_contact_numbers'):where('id', contactId):delete()
 end
 
---- @param contactId number
+--- @param contactId string UUID
 --- @param enabled boolean
 function OrganizationService.toggleContactNumber(contactId, enabled)
     QueryBuilder.new('organization_contact_numbers'):where('id', contactId):update({

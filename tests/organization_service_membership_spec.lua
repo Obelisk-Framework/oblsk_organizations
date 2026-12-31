@@ -57,10 +57,10 @@ test('join: creates a membership with the given rank', function()
         local orgId = OrganizationService.create('LSPD')
         local rankId = OrganizationService.addRank(orgId, 'Sergeant', 3)
 
-        OrganizationService.join(1, orgId, rankId)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgId, rankId)
 
         eq(#tables.organization_memberships, 1)
-        eq(tables.organization_memberships[1].character_id, 1)
+        eq(tables.organization_memberships[1].character_id, '018f0000-0000-7000-8000-000000000101')
         eq(tables.organization_memberships[1].organization_id, orgId)
         eq(tables.organization_memberships[1].rank_id, rankId)
     end)
@@ -73,8 +73,8 @@ test('join: with ALLOW_MULTIPLE_MEMBERSHIPS false, joining a new org removes the
         local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
         local rankB = OrganizationService.addRank(orgB, 'Member', 1)
 
-        OrganizationService.join(1, orgA, rankA)
-        OrganizationService.join(1, orgB, rankB)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgA, rankA)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgB, rankB)
 
         eq(#tables.organization_memberships, 1)
         eq(tables.organization_memberships[1].organization_id, orgB)
@@ -90,8 +90,8 @@ test('join: with ALLOW_MULTIPLE_MEMBERSHIPS true, a character can hold two membe
         local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
         local rankB = OrganizationService.addRank(orgB, 'Member', 1)
 
-        OrganizationService.join(1, orgA, rankA)
-        OrganizationService.join(1, orgB, rankB)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgA, rankA)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgB, rankB)
 
         eq(#tables.organization_memberships, 2)
     end)
@@ -103,10 +103,10 @@ test('leave: removes the membership and its department-member rows, returns true
         local rankId = OrganizationService.addRank(orgId, 'Officer', 1)
         local deptId = OrganizationService.addDepartment(orgId, 'Patrol')
 
-        OrganizationService.join(1, orgId, rankId)
-        OrganizationService.joinDepartment(1, orgId, deptId)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgId, rankId)
+        OrganizationService.joinDepartment('018f0000-0000-7000-8000-000000000101', orgId, deptId)
 
-        local result = OrganizationService.leave(1, orgId)
+        local result = OrganizationService.leave('018f0000-0000-7000-8000-000000000101', orgId)
 
         truthy(result, 'expected leave to return true on success')
         eq(#tables.organization_memberships, 0)
@@ -117,7 +117,7 @@ end)
 test('leave: returns false and is a no-op if the character has no membership in that org', function()
     withFakeDb(function()
         local orgId = OrganizationService.create('LSPD')
-        eq(OrganizationService.leave(1, orgId), false)
+        eq(OrganizationService.leave('018f0000-0000-7000-8000-000000000101', orgId), false)
     end)
 end)
 
@@ -127,8 +127,8 @@ test('setRank: changes rank_id on the existing membership, returns true', functi
         local rankA = OrganizationService.addRank(orgId, 'Officer', 1)
         local rankB = OrganizationService.addRank(orgId, 'Sergeant', 3)
 
-        OrganizationService.join(1, orgId, rankA)
-        local result = OrganizationService.setRank(1, orgId, rankB)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgId, rankA)
+        local result = OrganizationService.setRank('018f0000-0000-7000-8000-000000000101', orgId, rankB)
 
         truthy(result, 'expected setRank to return true on success')
         eq(tables.organization_memberships[1].rank_id, rankB)
@@ -140,7 +140,7 @@ test('setRank: returns false and is a no-op if the character has no membership i
         local orgId = OrganizationService.create('LSPD')
         local rankId = OrganizationService.addRank(orgId, 'Officer', 1)
 
-        eq(OrganizationService.setRank(1, orgId, rankId), false)
+        eq(OrganizationService.setRank('018f0000-0000-7000-8000-000000000101', orgId, rankId), false)
     end)
 end)
 
@@ -151,8 +151,8 @@ test('setRank: returns false and is a no-op if the rank belongs to a different o
         local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
         local foreignRank = OrganizationService.addRank(orgB, 'Shot Caller', 5)
 
-        OrganizationService.join(1, orgA, rankA)
-        local result = OrganizationService.setRank(1, orgA, foreignRank)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgA, rankA)
+        local result = OrganizationService.setRank('018f0000-0000-7000-8000-000000000101', orgA, foreignRank)
 
         eq(result, false)
         eq(tables.organization_memberships[1].rank_id, rankA)
@@ -165,8 +165,8 @@ test('joinDepartment: adds the character to a department within their org, retur
         local rankId = OrganizationService.addRank(orgId, 'Officer', 1)
         local deptId = OrganizationService.addDepartment(orgId, 'SWAT')
 
-        OrganizationService.join(1, orgId, rankId)
-        local result = OrganizationService.joinDepartment(1, orgId, deptId)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgId, rankId)
+        local result = OrganizationService.joinDepartment('018f0000-0000-7000-8000-000000000101', orgId, deptId)
 
         truthy(result, 'expected joinDepartment to return true on success')
         eq(#tables.organization_department_members, 1)
@@ -179,7 +179,7 @@ test('joinDepartment: is a no-op and returns false if the character has no membe
         local orgId = OrganizationService.create('LSPD')
         local deptId = OrganizationService.addDepartment(orgId, 'SWAT')
 
-        local result = OrganizationService.joinDepartment(1, orgId, deptId)
+        local result = OrganizationService.joinDepartment('018f0000-0000-7000-8000-000000000101', orgId, deptId)
 
         eq(result, false)
         eq(#(tables.organization_department_members or {}), 0)
@@ -193,8 +193,8 @@ test('joinDepartment: is a no-op and returns false if the department belongs to 
         local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
         local foreignDept = OrganizationService.addDepartment(orgB, 'Turf')
 
-        OrganizationService.join(1, orgA, rankA)
-        local result = OrganizationService.joinDepartment(1, orgA, foreignDept)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgA, rankA)
+        local result = OrganizationService.joinDepartment('018f0000-0000-7000-8000-000000000101', orgA, foreignDept)
 
         eq(result, false)
         eq(#(tables.organization_department_members or {}), 0)
@@ -208,11 +208,11 @@ test('leaveDepartment: removes just that department-member row, returns true', f
         local dept1 = OrganizationService.addDepartment(orgId, 'SWAT')
         local dept2 = OrganizationService.addDepartment(orgId, 'Patrol')
 
-        OrganizationService.join(1, orgId, rankId)
-        OrganizationService.joinDepartment(1, orgId, dept1)
-        OrganizationService.joinDepartment(1, orgId, dept2)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgId, rankId)
+        OrganizationService.joinDepartment('018f0000-0000-7000-8000-000000000101', orgId, dept1)
+        OrganizationService.joinDepartment('018f0000-0000-7000-8000-000000000101', orgId, dept2)
 
-        local result = OrganizationService.leaveDepartment(1, orgId, dept1)
+        local result = OrganizationService.leaveDepartment('018f0000-0000-7000-8000-000000000101', orgId, dept1)
 
         truthy(result, 'expected leaveDepartment to return true on success')
         eq(#tables.organization_department_members, 1)
@@ -225,7 +225,7 @@ test('leaveDepartment: returns false and is a no-op if the character has no memb
         local orgId = OrganizationService.create('LSPD')
         local deptId = OrganizationService.addDepartment(orgId, 'SWAT')
 
-        eq(OrganizationService.leaveDepartment(1, orgId, deptId), false)
+        eq(OrganizationService.leaveDepartment('018f0000-0000-7000-8000-000000000101', orgId, deptId), false)
     end)
 end)
 
@@ -235,10 +235,10 @@ test('getMembership: returns organization_id, rank_id, and department_ids', func
         local rankId = OrganizationService.addRank(orgId, 'Officer', 1)
         local deptId = OrganizationService.addDepartment(orgId, 'SWAT')
 
-        OrganizationService.join(1, orgId, rankId)
-        OrganizationService.joinDepartment(1, orgId, deptId)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgId, rankId)
+        OrganizationService.joinDepartment('018f0000-0000-7000-8000-000000000101', orgId, deptId)
 
-        local membership = OrganizationService.getMembership(1, orgId)
+        local membership = OrganizationService.getMembership('018f0000-0000-7000-8000-000000000101', orgId)
         eq(membership.organization_id, orgId)
         eq(membership.rank_id, rankId)
         eq(#membership.department_ids, 1)
@@ -249,7 +249,7 @@ end)
 test('getMembership: returns nil for an org the character never joined', function()
     withFakeDb(function()
         local orgId = OrganizationService.create('LSPD')
-        eq(OrganizationService.getMembership(1, orgId), nil)
+        eq(OrganizationService.getMembership('018f0000-0000-7000-8000-000000000101', orgId), nil)
     end)
 end)
 
@@ -298,10 +298,10 @@ test('getMemberships: returns one entry per org the character belongs to', funct
         local rankA = OrganizationService.addRank(orgA, 'Officer', 1)
         local rankB = OrganizationService.addRank(orgB, 'Member', 1)
 
-        OrganizationService.join(1, orgA, rankA)
-        OrganizationService.join(1, orgB, rankB)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgA, rankA)
+        OrganizationService.join('018f0000-0000-7000-8000-000000000101', orgB, rankB)
 
-        local memberships = OrganizationService.getMemberships(1)
+        local memberships = OrganizationService.getMemberships('018f0000-0000-7000-8000-000000000101')
         eq(#memberships, 2)
     end)
 end)

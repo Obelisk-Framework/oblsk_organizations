@@ -23,8 +23,8 @@ end, false)
 RegisterCommand('org-delete', function(source, args)
     if not isAdmin(source) then return end
 
-    local orgId = tonumber(args[1])
-    if not orgId then
+    local orgId = args[1]
+    if not UUID.isValid(orgId) then
         print('Usage: /org-delete <orgId>')
         return
     end
@@ -36,9 +36,9 @@ end, false)
 RegisterCommand('org-adddept', function(source, args)
     if not isAdmin(source) then return end
 
-    local orgId = tonumber(args[1])
+    local orgId = args[1]
     local name = table.concat(args, ' ', 2)
-    if not orgId or name == '' then
+    if not UUID.isValid(orgId) or name == '' then
         print('Usage: /org-adddept <orgId> <name>')
         return
     end
@@ -50,8 +50,8 @@ end, false)
 RegisterCommand('org-removedept', function(source, args)
     if not isAdmin(source) then return end
 
-    local deptId = tonumber(args[1])
-    if not deptId then
+    local deptId = args[1]
+    if not UUID.isValid(deptId) then
         print('Usage: /org-removedept <deptId>')
         return
     end
@@ -63,10 +63,10 @@ end, false)
 RegisterCommand('org-addrank', function(source, args)
     if not isAdmin(source) then return end
 
-    local orgId = tonumber(args[1])
+    local orgId = args[1]
     local grade = tonumber(args[2])
     local name = table.concat(args, ' ', 3)
-    if not orgId or not grade or name == '' then
+    if not UUID.isValid(orgId) or not grade or name == '' then
         print('Usage: /org-addrank <orgId> <grade> <name>')
         return
     end
@@ -78,8 +78,8 @@ end, false)
 RegisterCommand('org-removerank', function(source, args)
     if not isAdmin(source) then return end
 
-    local rankId = tonumber(args[1])
-    if not rankId then
+    local rankId = args[1]
+    if not UUID.isValid(rankId) then
         print('Usage: /org-removerank <rankId>')
         return
     end
@@ -92,9 +92,9 @@ RegisterCommand('org-join', function(source, args)
     if not isAdmin(source) then return end
 
     local targetId = tonumber(args[1])
-    local orgId = tonumber(args[2])
-    local rankId = tonumber(args[3])
-    if not targetId or not orgId or not rankId then
+    local orgId = args[2]
+    local rankId = args[3]
+    if not targetId or not UUID.isValid(orgId) or not UUID.isValid(rankId) then
         print('Usage: /org-join <serverId> <orgId> <rankId>')
         return
     end
@@ -113,8 +113,8 @@ RegisterCommand('org-leave', function(source, args)
     if not isAdmin(source) then return end
 
     local targetId = tonumber(args[1])
-    local orgId = tonumber(args[2])
-    if not targetId or not orgId then
+    local orgId = args[2]
+    if not targetId or not UUID.isValid(orgId) then
         print('Usage: /org-leave <serverId> <orgId>')
         return
     end
@@ -136,9 +136,9 @@ RegisterCommand('org-setrank', function(source, args)
     if not isAdmin(source) then return end
 
     local targetId = tonumber(args[1])
-    local orgId = tonumber(args[2])
-    local rankId = tonumber(args[3])
-    if not targetId or not orgId or not rankId then
+    local orgId = args[2]
+    local rankId = args[3]
+    if not targetId or not UUID.isValid(orgId) or not UUID.isValid(rankId) then
         print('Usage: /org-setrank <serverId> <orgId> <rankId>')
         return
     end
@@ -160,9 +160,9 @@ RegisterCommand('org-adddeptmember', function(source, args)
     if not isAdmin(source) then return end
 
     local targetId = tonumber(args[1])
-    local orgId = tonumber(args[2])
-    local deptId = tonumber(args[3])
-    if not targetId or not orgId or not deptId then
+    local orgId = args[2]
+    local deptId = args[3]
+    if not targetId or not UUID.isValid(orgId) or not UUID.isValid(deptId) then
         print('Usage: /org-adddeptmember <serverId> <orgId> <deptId>')
         return
     end
@@ -184,9 +184,9 @@ RegisterCommand('org-removedeptmember', function(source, args)
     if not isAdmin(source) then return end
 
     local targetId = tonumber(args[1])
-    local orgId = tonumber(args[2])
-    local deptId = tonumber(args[3])
-    if not targetId or not orgId or not deptId then
+    local orgId = args[2]
+    local deptId = args[3]
+    if not targetId or not UUID.isValid(orgId) or not UUID.isValid(deptId) then
         print('Usage: /org-removedeptmember <serverId> <orgId> <deptId>')
         return
     end
@@ -208,9 +208,9 @@ RegisterCommand('org-grant', function(source, args)
     if not isAdmin(source) then return end
 
     local ownerType = args[1]
-    local ownerId = tonumber(args[2])
+    local ownerId = args[2]
     local key = args[3]
-    if not ownerType or not ownerId or not key then
+    if not ownerType or not UUID.isValid(ownerId) or not key then
         print('Usage: /org-grant <ownerType> <ownerId> <key>')
         return
     end
@@ -223,9 +223,9 @@ RegisterCommand('org-revoke', function(source, args)
     if not isAdmin(source) then return end
 
     local ownerType = args[1]
-    local ownerId = tonumber(args[2])
+    local ownerId = args[2]
     local key = args[3]
-    if not ownerType or not ownerId or not key then
+    if not ownerType or not UUID.isValid(ownerId) or not key then
         print('Usage: /org-revoke <ownerType> <ownerId> <key>')
         return
     end

@@ -47,6 +47,36 @@ test('creates organization_contact_numbers with an organization_id FK', function
     local sql = table.concat(statements, '\n')
     contains(sql, 'organization_contact_numbers')
     contains(sql, 'organization_id')
+    contains(sql, 'VARCHAR(36)')
+    contains(sql, 'FOREIGN KEY (`organization_id`) REFERENCES `organizations`(`id`)')
+    contains(sql, 'organization_contact_numbers_organization_id_index')
+end)
+
+test('membership and department-member relationships use UUID foreign keys', function()
+    local migrations = {
+        '../server/migrations/2026_08_11_080001_create_departments_table.lua',
+        '../server/migrations/2026_08_11_080002_create_ranks_table.lua',
+        '../server/migrations/2026_08_11_080003_create_organization_memberships_table.lua',
+        '../server/migrations/2026_08_11_080004_create_organization_department_members_table.lua',
+    }
+    local sql = ''
+    for _, path in ipairs(migrations) do
+        local migration = dofile(scriptDir .. path)
+        sql = sql .. table.concat(captureStatements(migration.up), '\n')
+    end
+
+    contains(sql, '`character_id` VARCHAR(36)')
+    contains(sql, '`organization_id` VARCHAR(36)')
+    contains(sql, '`rank_id` VARCHAR(36)')
+    contains(sql, '`membership_id` VARCHAR(36)')
+    contains(sql, '`department_id` VARCHAR(36)')
+    contains(sql, 'FOREIGN KEY (`rank_id`) REFERENCES `ranks`(`id`) ON DELETE SET NULL')
+    contains(sql, 'departments_organization_id_index')
+    contains(sql, 'ranks_organization_id_index')
+    contains(sql, 'organization_memberships_character_id_index')
+    contains(sql, 'organization_memberships_organization_id_index')
+    contains(sql, 'organization_department_members_membership_id_index')
+    contains(sql, 'organization_department_members_department_id_index')
 end)
 
 for _, t in ipairs(tests) do
